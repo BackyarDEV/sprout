@@ -8,7 +8,7 @@ Sprout is a CRUD-based employee management system featuring:
 
 * React + TypeScript frontend
 * Spring Boot backend
-* H2 database persistence
+* Microsoft SQL Server database persistence
 * Material UI (MUI) components
 * REST API architecture
 * Search, Create, Read, Update, and Delete operations
@@ -31,7 +31,7 @@ The project serves as a practical learning journey from traditional Java web dev
 * Spring Boot
 * Spring Web
 * Spring Data JPA
-* H2 Database
+* Microsoft SQL Server 2022
 
 ### Development Tools
 
@@ -61,8 +61,8 @@ The project serves as a practical learning journey from traditional Java web dev
 
 ### Persistence
 
-* H2 file-based database
-* Data survives application restarts
+* SQL Server database with a persistent Compose volume
+* Data survives container recreation while the volume is retained
 
 ---
 
@@ -109,6 +109,20 @@ sprout/
 
 ## Running the Application
 
+### Container (SQL Server)
+
+Set `MSSQL_SA_PASSWORD`, `JWT_SECRET`, and `NGINX_RESOLVER` in the root `.env`,
+then run:
+
+```sh
+podman compose up -d --build
+```
+
+Compose waits for SQL Server to be healthy, then runs `db-init` to create the
+`sprout` database if it does not exist. The backend starts only after
+initialization succeeds. Existing databases and data in the `sqlserver-data`
+volume is preserved. An exited `db-init` container with exit code 0 is expected
+
 ### Backend
 
 ```bash
@@ -144,23 +158,40 @@ http://localhost:5173
 
 ## Database
 
-Sprout uses a file-based H2 database.
+Sprout uses **Microsoft SQL Server 2022** with a database named `sprout`.
+Compose exposes SQL Server at `localhost:1433` for host tools; the backend
+container connects to `db:1433` to the Compose network.
 
-Example configuration:
+Compose automatically creates the database through `db-init` before starting
+the backend. Hibernate updates the application schema using
+`spring.jpa.hibernate.ddl-auto=update`.
 
-```properties
-spring.datasource.url=jdbc:h2:file:./data/sprout
-
-spring.jpa.hibernate.ddl-auto=update
-
-spring.h2.console.enabled=true
-```
-
-H2 Console:
+For a backend running directly on the host, configure these environment
+variables before starting Spring Boot:
 
 ```text
-http://localhost:8490/h2-console
+SPRING_DATASOURCE_URL=jdbc:sqlserver://localhost:1433;databaseName=sprout;encrypt=true;trustServerCertificate=true
+SPRING_DATASOURCE_USERNAME=sa
+SPRING_DATASOURCE_PASSWORD=<your MSSQL_SA_PASSWORD value>
 ```
+
+The `trustServerCertificate=true` setting in intended for local development.
+The root `.env` supplies variables; when running Spring Boot directly,
+set the environment variables in shell or IDE.
+
+To start only SQL Server and initialize the database:
+
+```sh
+podman compose up -d db-init
+```
+
+Connect with SQL Server Management Studio or `sqlcmd`,
+using server `localhost:1433`. database `sprout`, user `sa`, and the configured
+`MSSQL_SA_PASSWORD`.
+
+Database files are stored in the `sqlserver-data` named volume. Recreating
+containers preserves the data; removing the volume (for example, with
+`podman compose down -v`) deletes it.
 
 ---
 
@@ -219,18 +250,12 @@ This project is intended to provide hands-on experience with:
 
 ## Future Enhancements
 
-* Form validation
-* Backend validation with Bean Validation
+* Extend backend Bean validation beyond authentication requests
 * Snackbar notifications
 * Confirmation dialogs
 * Pagination
 * Sorting
 * Department management
-* React Router
-* Authentication and authorization
-* JWT security
-* Docker support
-* Single JAR deployment with bundled frontend
 
 ---
 
