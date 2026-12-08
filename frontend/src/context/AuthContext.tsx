@@ -24,7 +24,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const token = localStorage.getItem("token");
       const username = localStorage.getItem("username");
-      return token && username ? { username } : null;
+      const role = localStorage.getItem("role");
+      return token && username ? { username, role: role ?? undefined } : null;
     } catch {
       return null;
     }
